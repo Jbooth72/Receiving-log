@@ -1,0 +1,106 @@
+openapi: 3.0.3
+info:
+  title: Warehouse receiving log API
+  version: 1.0.0
+  description: Phase 1. Log a shipment and see whether it was a shortage, an overage or a match. Fake data only.
+servers:
+  - url: http://localhost:7071/api
+    description: Azure Functions running locally
+security:
+  - functionKey: []
+paths:
+  /health:
+    get:
+      summary: Check that the app is running
+      description: Does not touch the database, so checks do not keep a serverless database awake.
+      operationId: getHealth
+      security: []
+      responses:
+        "200":
+          description: Running
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: { type: string, enum: [ok] }
+  /shipments:
+    post:
+      summary: Log a shipment
+      operationId: createShipment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NewShipment" }
+            example: { poNumber: PO-90002, expectedQty: 48, receivedQty: 45, notes: Three cartons missing }
+      responses:
+        "201":
+          description: Saved, with the flag worked out
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Shipment" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { description: Missing or wrong function key }
+    get:
+      summary: List shipments, newest first
+      operationId: listShipments
+      parameters:
+        - name: status
+          in: query
+          schema: { $ref: "#/components/schemas/Status" }
+        - name: poNumber
+          in: query
+          description: Exact match
+          schema: { type: string, maxLength: 30 }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+      responses:
+        "200":
+          description: Matching shipments. An empty list if there are none.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Shipment" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { description: Missing or wrong function key }
+components:
+  securitySchemes:
+    functionKey: { type: apiKey, in: header, name: x-functions-key }
+  responses:
+    BadRequest:
+      description: The input broke a rule
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [error]
+            properties:
+              error: { type: string, example: expectedQty must be a whole number from 1 to 1000000 }
+  schemas:
+    Status:
+      type: string
+      enum: [shortage, overage, match]
+    NewShipment:
+      type: object
+      required: [poNumber, expectedQty, receivedQty]
+      properties:
+        poNumber: { type: string, minLength: 1, maxLength: 30, pattern: "^[A-Za-z0-9-]+$" }
+        expectedQty: { type: integer, minimum: 1, maximum: 1000000 }
+        receivedQty: { type: integer, minimum: 0, maximum: 1000000 }
+        notes: { type: string, maxLength: 500, nullable: true }
+    Shipment:
+      type: object
+      required: [id, poNumber, expectedQty, receivedQty, difference, status, notes, receivedAt]
+      properties:
+        id: { type: integer }
+        poNumber: { type: string }
+        expectedQty: { type: integer }
+        receivedQty: { type: integer }
+        difference: { type: integer, description: Received minus expected. Negative means short. }
+        status: { $ref: "#/components/schemas/Status" }
+        notes: { type: string, nullable: true }
+        receivedAt: { type: string, format: date-time, description: "UTC, for example 2026-12-14T15:40:00Z" }
