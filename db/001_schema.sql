@@ -1,6 +1,10 @@
 -- Phase 1 schema. Safe to run more than once.
 -- status and difference are computed by the database, so they can never
 -- disagree with the quantities, whatever language the API is written in.
+-- sqlcmd turns this off by default, and computed columns need it on.
+SET QUOTED_IDENTIFIER ON;
+SET ANSI_NULLS ON;
+GO
 IF OBJECT_ID(N'dbo.shipments', N'U') IS NULL
 CREATE TABLE dbo.shipments (
     id           int IDENTITY(1,1) NOT NULL CONSTRAINT pk_shipments PRIMARY KEY,

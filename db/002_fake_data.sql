@@ -1,4 +1,8 @@
 -- Invented data for demos. Only fills an empty table.
+-- sqlcmd turns this off by default, and computed columns need it on.
+SET QUOTED_IDENTIFIER ON;
+SET ANSI_NULLS ON;
+GO
 IF NOT EXISTS (SELECT 1 FROM dbo.shipments)
 INSERT INTO dbo.shipments (po_number, expected_qty, received_qty, notes, received_at) VALUES
 ('PO-90001', 120, 120, NULL,                                 '2026-12-14T13:05:00'),
